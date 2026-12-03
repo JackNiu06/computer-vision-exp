@@ -1,6 +1,6 @@
 # 实验六：Inception网络
 ## 一、实验目的
-本次实验在基于Inception-v3官方网络架构及官方权重，通过训练Fashion-MNIST数据集去做分类模型，旨在通过这次实验理解Inception网络的构建和结构等知识。并且这次是直接调用官方的Inceptionv3权重，所以这更是一次迁移学习的实验，帮助我从这次迁移学习的实验中理解迁移学习的理论知识。
+本次实验使用带有官方预训练权重的 Inception-v3 对 Fashion-MNIST 服饰图像进行十分类。通过调整输入图像和分类头，并在目标数据集上微调模型，了解 Inception-v3 的输入与输出结构，熟悉迁移学习的训练和评估流程。
 
 ## 二、实验内容
 ### 1.导入必要库
@@ -27,10 +27,10 @@ device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 ```
 ### 3.加载数据
 
-先将 Fashion-MNIST 的灰度图缩放到 `299×299`，扩展为三通道后转换成张量，使输入形状适配 Inception-v3。代码用固定种子 42 分别从官方训练集和测试集中无放回抽样。实际样本数按 `len(dataset) // n` 计算，因此 `n = 100` 对应约 1% 的数据，即 600 张训练图和 100 张测试图。训练加载器每轮打乱样本顺序，测试加载器按固定顺序读取。
+先将 Fashion-MNIST 的灰度图缩放到 `299×299`，扩展为三通道后转换成张量，使输入形状适配 Inception-v3。使用固定随机种子 42，分别从原始训练集的 60,000 张图和测试集的 10,000 张图中无放回抽样。参数 `n` 表示数据使用百分比，样本数按 `len(dataset) * n // 100` 计算。本次设置 `n = 10`，取 6,000 张训练图和 1,000 张测试图。可根据硬件和运行时间调整这一比例，设为 100 时使用全量数据。训练加载器每轮打乱样本，测试加载器按固定顺序读取。
 
 ```python
-# ---- 1. 数据: Fashion-MNIST 3×299×299, 仅取 n % ----
+# ---- 1. 数据: Fashion-MNIST 3×299×299, 仅取 10% ----
 transform = transforms.Compose([
     transforms.Resize(299),
     transforms.Grayscale(num_output_channels=3),
@@ -39,10 +39,10 @@ transform = transforms.Compose([
 train_full = datasets.FashionMNIST('data', train=True,  download=True, transform=transform)
 test_full  = datasets.FashionMNIST('data', train=False, download=True, transform=transform)
 
-n = 100  # 根据硬件实际情况选取不同比例的数据
+n = 10  # 根据硬件实际情况选取不同比例的数据
 rng = np.random.default_rng(42)
-train_idx = rng.choice(len(train_full), len(train_full)// n, replace=False)
-test_idx  = rng.choice(len(test_full),  len(test_full)// n,  replace=False)
+train_idx = rng.choice(len(train_full), len(train_full) * n // 100, replace=False)
+test_idx  = rng.choice(len(test_full),  len(test_full) * n // 100,  replace=False)
 
 train_loader = torch.utils.data.DataLoader(Subset(train_full, train_idx),
                                            batch_size=batch_size, shuffle=True)
@@ -70,7 +70,7 @@ optimizer = optim.Adam(model.parameters(), lr=1e-4)
 # ---- 3. 训练 / 测试 ----
 epochs = 10
 accs, losses = [], []
-for epoch in range(epochs):
+for epoch in range(epochs): 
     model.train()
     for x, y in train_loader:
         x, y = x.to(device), y.to(device)
@@ -97,20 +97,20 @@ for epoch in range(epochs):
 ```
 ```text
 输出：
-epoch 0: loss=1.1330, acc=0.7200
-epoch 1: loss=0.6941, acc=0.7300
-epoch 2: loss=0.5765, acc=0.8100
-epoch 3: loss=0.5528, acc=0.8000
-epoch 4: loss=0.5789, acc=0.7900
-epoch 5: loss=0.5396, acc=0.7800
-epoch 6: loss=0.5836, acc=0.8100
-epoch 7: loss=0.5152, acc=0.7700
-epoch 8: loss=0.6789, acc=0.7900
-epoch 9: loss=0.5343, acc=0.7900
+epoch 0: loss=0.3281, acc=0.8740
+epoch 1: loss=0.2586, acc=0.9100
+epoch 2: loss=0.3059, acc=0.9020
+epoch 3: loss=0.2862, acc=0.8960
+epoch 4: loss=0.3377, acc=0.8860
+epoch 5: loss=0.3224, acc=0.9080
+epoch 6: loss=0.3344, acc=0.9060
+epoch 7: loss=0.3734, acc=0.9070
+epoch 8: loss=0.2907, acc=0.9210
+epoch 9: loss=0.3565, acc=0.9010
 ```
 ### 6.结果可视化
 
-训练完成后，根据已记录的 `losses` 和 `accs` 绘制两张并排的测试曲线。横轴沿用日志中的轮次编号，右图将准确率换算为百分比，便于同时观察损失下降和预测正确率变化。
+训练完成后，根据记录的 `losses` 和 `accs` 绘制两张并排的测试曲线。横轴沿用日志中的轮次编号，左图展示交叉熵损失，右图以百分比展示准确率，便于比较两项指标随轮次的变化。
 
 ```python
 # ---- 4. 测试集 Loss 和 Accuracy 可视化 ----
@@ -130,18 +130,18 @@ acc_ax.grid(alpha=0.3)
 fig.tight_layout()
 plt.show()
 ```
-![](./images/62707287982100.png)
+![](./images/7917151882000.png)
 
 ## 三、实验结果与分析
 
-测试损失从第 0 轮的 1.1330 降到第 2 轮的 0.5765，同期准确率由 72% 升到 81%，主要改善集中在前几轮。之后准确率在 77%～81% 之间波动，第 2 轮和第 6 轮均达到 81%。最后一轮的损失为 0.5343，准确率为 79%，比第 0 轮提高 7 个百分点。
+本次使用 10% 的训练集和测试集，共训练 10 轮。测试准确率从第 0 轮的 87.4% 升到第 1 轮的 91.0%，之后有所波动，在第 8 轮达到最高的 92.1%。最后一轮的准确率为 90.1%，比第 0 轮提高 2.7 个百分点。
 
-第 7 轮的测试损失最低，达到 0.5152，当轮准确率为 77%。交叉熵会受到模型为真实类别分配的概率影响，准确率只统计预测类别正确的比例，因此两项指标的最佳轮次可以不同。
+测试损失在第 1 轮最低，为 0.2586，当轮准确率为 91.0%。准确率最高的第 8 轮损失为 0.2907，最后一轮损失为 0.3565。交叉熵会随模型给真实类别分配的概率变化，准确率则统计预测类别正确的比例，因此两项指标的最佳轮次可以不同。
 
-本次评估基于 100 张测试图，每多判对或判错一张图，准确率就会变化 1 个百分点。测试损失是各批交叉熵的等权平均，最后一批只有 4 张图，但与 16 张图的批次权重相同。以上结果反映了本次抽样下的模型表现。
+本次评估基于 1,000 张测试图，每多判对一张，准确率就提高 0.1 个百分点。测试损失按批次等权平均，含 8 张图的最后一批与含 16 张图的完整批次使用相同的批次权重。上述结果对应本次固定抽取的测试子集。
 
 ## 四、实验心得与总结
 
 通过本次实验，我把 Fashion-MNIST 的单通道输入转换成 Inception-v3 所需的形状，并通过替换分类头把预训练模型用于服饰分类。代码只修改了主分类头的结构，优化器仍会更新整个模型的参数，这让我具体理解了更换分类头后进行全模型微调的做法。
 
-同时观察损失和准确率曲线，让我注意到模型给真实类别的预测概率与最终分类结果衡量的是不同方面。缩小数据规模可以减少训练时间，但测试集较小时，少量样本的预测变化就会明显反映在准确率上。如果继续评估，我会保留固定的抽样方式便于比较，并扩大测试样本规模来检查结果的稳定性。
+这次用 10% 的数据完成了从预处理、微调到测试和绘图的流程。曲线显示，准确率在第 8 轮达到最高，而交叉熵在第 1 轮最低。这个结果让我体会到，比较各轮模型表现时需要同时看分类正确率和预测概率。如果继续比较不同训练数据比例，我会固定测试集，让各次运行使用同一组样本进行评估。
